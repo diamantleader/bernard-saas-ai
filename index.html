@@ -224,7 +224,7 @@ marketing:{t:"Assistant marketing",r:"un directeur marketing expert du commerce 
 function load(){try{return JSON.parse(localStorage.getItem("bsa_projects")||"[]")}catch(e){return []}}
 function store(l){try{localStorage.setItem("bsa_projects",JSON.stringify(l));return true}catch(e){return false}}
 function copy(txt,box){try{navigator.clipboard.writeText(txt).then(function(){},function(){});return true}catch(e){try{box.select();return document.execCommand("copy")}catch(x){return false}}}
-var API_URL=""; // Collez ici l’adresse de votre Worker Cloudflare (voir worker.js)
+var API_URL="https://bernard-ai.meturiche.workers.dev"; // Collez ici l’adresse de votre Worker Cloudflare (voir worker.js)
 var B=$("atelierBody");
 function back(){return '<a href="#modules">← Tous les modules</a>'}
 function showModule(id){
