@@ -90,7 +90,7 @@ footer{border-top:1px solid var(--line);padding:28px 0 36px;color:var(--muted);f
 .proj{padding:14px 0;border-bottom:1px solid var(--line)}
 .proj h3{font-size:1.05rem}
 .proj p{margin:2px 0 10px;color:var(--muted);font-size:.9rem}
-.mods h3 a{text-decoration:none}
+.mods h3 a{text-decoration:underline;text-underline-offset:3px}
 .mods h3 a:hover{text-decoration:underline}
 .tag.go{background:var(--brand);color:var(--brand-ink);border-color:transparent}
 </style>
@@ -253,7 +253,7 @@ function askAI(m,prompt){
  fetch(API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:prompt})})
  .then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d}})})
  .then(function(x){if(!x.ok||!x.d.text)throw new Error(x.d.error||"Réponse vide");ar.hidden=false;ar.value=x.d.text;am.textContent="Résultat prêt. Vous pouvez le copier."})
- .catch(function(e){am.textContent="Échec : "+e.message+". Vérifiez la connexion puis réessayez."})
+ .catch(function(e){am.textContent="Échec : "+e.message+(e.message==="Failed to fetch"?". Vérifiez la connexion puis réessayez.":".")})
  .then(function(){b.disabled=false});
 }
 function showProjects(){
@@ -276,7 +276,7 @@ function showProjects(){
 var names={"Générateur d’idées":"idees","Étude de marché":"marche","Cahier des charges IA":"cahier","Générateur de sites":"sites","Générateur de logiciels":"logiciels","Assistant marketing":"marketing","Espace personnel":"projets"};
 document.querySelectorAll(".mods li").forEach(function(li){
  var h=li.querySelector("h3"),id=names[h.textContent];
- if(id){h.innerHTML="<a href='#"+id+"'>"+h.textContent+"</a>";var g=li.querySelector(".tag");g.textContent="Ouvrir";g.className="tag go"}
+ if(id){h.innerHTML="<a href='#"+id+"'>"+h.textContent+"</a>";var g=li.querySelector(".tag");g.textContent="Ouvrir";g.className="tag go";li.style.cursor="pointer";li.onclick=function(e){if(!e.target.closest("a"))location.hash=id}}
 });
 var na=document.createElement("a");na.href="#projets";na.textContent="Mes projets";$("nav").appendChild(na);
 function route(){
@@ -316,7 +316,11 @@ function viewAccount(){
     if(r.error){msg.textContent="Échec : "+r.error.message;return}
     msg.textContent=kind==="up"&&!r.data.session?"Compte créé. Vérifiez votre e-mail pour confirmer, puis connectez-vous.":"Connecté."})}
   a.onclick=function(){go("in")};b.onclick=function(){go("up")};
-  B.appendChild(a);B.appendChild(b);B.appendChild(msg);return}
+  var f=el("button","Mot de passe oublié ?","btn ghost");f.style.marginTop="10px";
+  f.onclick=function(){var e=$("em").value.trim();if(!e){msg.textContent="Entrez d’abord votre e-mail ci-dessus.";return}
+   msg.textContent="Un instant…";sb.auth.resetPasswordForEmail(e,{redirectTo:"https://diamantleader.github.io/bernard-saas-ai/"}).then(function(r){
+    msg.textContent=r.error?"Échec : "+r.error.message:"Si ce compte existe, un e-mail de réinitialisation vient d’être envoyé."})};
+  B.appendChild(a);B.appendChild(b);B.appendChild(f);B.appendChild(msg);return}
  B.appendChild(el("p",user.email+" · "+(role==="admin"?"Administrateur":"Utilisateur"),"sub"));
  var o=el("button","Me déconnecter","btn ghost");o.onclick=function(){sb.auth.signOut()};B.appendChild(o);
  if(role==="admin"){var l=el("a","Ouvrir le tableau de bord admin");l.href="#admin";l.style.cssText="display:block;margin-top:14px";B.appendChild(l)}
@@ -331,6 +335,15 @@ function viewAccount(){
    c.onclick=function(){try{navigator.clipboard.writeText(p.prompt||"");c.textContent="Copié"}catch(e){c.textContent="Copie impossible"}};
    x.onclick=function(){sb.from("projects").delete().eq("id",p.id).then(viewAccount)};
    w.appendChild(c);w.appendChild(x);box.appendChild(w)})})
+}
+function viewNewPw(){
+ open();B.appendChild(el("h2","Nouveau mot de passe"));
+ B.appendChild(el("p","Choisissez un nouveau mot de passe (8 caractères minimum).","sub"));
+ var d=document.createElement("div");d.innerHTML="<div class='fld'><label for='np'>Nouveau mot de passe</label><input id='np' type='password' autocomplete='new-password'></div>";
+ B.appendChild(d);var m=el("p","","msg"),k=el("button","Enregistrer","btn");
+ k.onclick=function(){var v=$("np").value;if(v.length<8){m.textContent="8 caractères minimum.";return}
+  m.textContent="Un instant…";sb.auth.updateUser({password:v}).then(function(r){m.textContent=r.error?"Échec : "+r.error.message:"Mot de passe modifié. Vous êtes connecté."})};
+ B.appendChild(k);B.appendChild(m);
 }
 function viewAdmin(){
  open();B.appendChild(el("h2","Tableau de bord admin"));
@@ -347,14 +360,14 @@ function viewAdmin(){
 function r2(){var h=location.hash.slice(1);if(h==="compte")viewAccount();else if(h==="admin")viewAdmin()}
 var na=el("a","Compte");na.href="#compte";$("nav").appendChild(na);
 document.querySelectorAll(".mods li").forEach(function(li){var h=li.querySelector("h3");
- if(h.textContent==="Tableau de bord admin"){h.textContent="";var a=el("a","Tableau de bord admin");a.href="#admin";h.appendChild(a);var g=li.querySelector(".tag");g.textContent="Admin";g.className="tag go"}});
+ if(h.textContent==="Tableau de bord admin"){h.textContent="";var a=el("a","Tableau de bord admin");a.href="#admin";h.appendChild(a);li.style.cursor="pointer";li.onclick=function(e){if(!e.target.closest("a"))location.hash="admin"};var g=li.querySelector(".tag");g.textContent="Admin";g.className="tag go"}});
 document.addEventListener("click",function(e){
  if(e.target.id==="sv"&&sb&&user){var n=$("f0").value.trim();if(!n)return;
   sb.from("projects").insert({user_id:user.id,module:document.querySelector("#atelierBody h2").textContent,name:n,prompt:$("pr").value,result:$("ar")?$("ar").value:""}).then(function(r){
    $("ms").textContent=r.error?"Enregistré sur l’appareil ; échec de l’enregistrement dans le compte.":"Enregistré sur l’appareil et dans votre compte."})}},true);
 addEventListener("hashchange",r2);
 refresh().then(r2);
-if(sb)sb.auth.onAuthStateChange(function(){refresh().then(function(){na.textContent=user?"Mon compte":"Compte";r2()})});
+if(sb)sb.auth.onAuthStateChange(function(ev){refresh().then(function(){na.textContent=user?"Mon compte":"Compte";if(ev==="PASSWORD_RECOVERY")viewNewPw();else r2()})});
 })();
 </script>
 </body>
