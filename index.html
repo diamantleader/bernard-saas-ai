@@ -249,11 +249,16 @@ function showModule(id){
 function askAI(m,prompt){
  var am=$("am"),ar=$("ar"),b=$("ai");
  if(!API_URL){am.textContent="L’IA n’est pas encore connectée : suivez le guide pour renseigner API_URL.";return}
- b.disabled=true;am.textContent="L’IA travaille…";
- fetch(API_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({prompt:prompt})})
- .then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d}})})
- .then(function(x){if(!x.ok||!x.d.text)throw new Error(x.d.error||"Réponse vide");ar.hidden=false;ar.value=x.d.text;am.textContent="Résultat prêt. Vous pouvez le copier."})
- .catch(function(e){am.textContent="Échec : "+e.message+(e.message==="Failed to fetch"?". Vérifiez la connexion puis réessayez.":".")})
+ b.disabled=true;am.textContent="Vérification de votre compte…";
+ (window.BSA_getToken?window.BSA_getToken():Promise.resolve(null)).then(function(tk){
+  if(!tk){am.innerHTML="<a href='#compte'>Connectez-vous</a> pour utiliser l’IA.";return}
+  am.textContent="L’IA travaille…";
+  return fetch(API_URL,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+tk},body:JSON.stringify({prompt:prompt})})
+  .then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d}})})
+  .then(function(x){if(!x.ok||!x.d.text)throw new Error(x.d.error||"Réponse vide");ar.hidden=false;ar.value=x.d.text;am.textContent="Résultat prêt. Vous pouvez le copier."})
+  .catch(function(e){am.textContent="Échec : "+e.message+(e.message==="Failed to fetch"?". Vérifiez la connexion puis réessayez.":".")})
+ })
+ .catch(function(){am.textContent="Échec : vérification du compte impossible."})
  .then(function(){b.disabled=false});
 }
 function showProjects(){
@@ -293,6 +298,7 @@ addEventListener("hashchange",route);route();
 var SUPA_URL="https://hbvbqouxnkoqvmkzaymj.supabase.co",SUPA_KEY="sb_publishable_BsvWBH7IMGGi22KDmAbdWw_Y3T63uOl"; // Collez ici l’adresse du projet Supabase et sa clé « anon » (publique)
 var $=function(i){return document.getElementById(i)},B=$("atelierBody"),sb=null,user=null,role="user";
 try{if(SUPA_URL&&SUPA_KEY&&window.supabase)sb=window.supabase.createClient(SUPA_URL,SUPA_KEY)}catch(e){}
+window.BSA_getToken=function(){return sb?sb.auth.getSession().then(function(r){return r.data&&r.data.session?r.data.session.access_token:null}):Promise.resolve(null)};
 function el(t,x,c){var n=document.createElement(t);if(x!=null)n.textContent=x;if(c)n.className=c;return n}
 function open(){document.querySelector("main").style.display="none";$("atelier").className="show";B.innerHTML='<a href="#modules">← Tous les modules</a>';window.scrollTo(0,0)}
 function refresh(){
