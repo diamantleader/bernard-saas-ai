@@ -93,6 +93,15 @@ footer{border-top:1px solid var(--line);padding:28px 0 36px;color:var(--muted);f
 .mods h3 a{text-decoration:underline;text-underline-offset:3px}
 .mods h3 a:hover{text-decoration:underline}
 .tag.go{background:var(--brand);color:var(--brand-ink);border-color:transparent}
+[hidden]{display:none!important}
+.res{margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:12px;background:var(--surface);overflow-wrap:anywhere}
+.res h2,.res h3,.res h4{margin:18px 0 8px}
+.res p{margin:8px 0}
+.res ul,.res ol{margin:8px 0;padding-left:22px}
+.res li{margin:4px 0}
+.res hr{border:0;border-top:1px solid var(--line);margin:16px 0}
+.res pre{overflow-x:auto;background:var(--bg);padding:12px;border-radius:10px;font-size:.85rem}
+.res code{font-family:ui-monospace,Menlo,Consolas,monospace}
 </style>
 </head>
 <body>
@@ -232,7 +241,7 @@ function showModule(id){
  B.innerHTML=back()+"<h2>"+m.t+"</h2><p class='sub'>Remplissez le formulaire. Le prompt prêt pour l’IA se construit pour vous.</p>"+
  m.f.map(function(f,i){var c=f[1]==="textarea"?"<textarea id='f"+i+"' placeholder='"+(f[2]||"")+"'></textarea>":f[1]==="select"?"<select id='f"+i+"'>"+f[2].map(function(o){return "<option>"+o+"</option>"}).join("")+"</select>":"<input id='f"+i+"' placeholder='"+(f[2]||"")+"'>";return "<div class='fld'><label for='f"+i+"'>"+f[0]+"</label>"+c+"</div>"}).join("")+
  "<button class='btn' id='mk' type='button'>Préparer ma demande</button><p class='msg' id='ms'></p>"+
- "<div class='out' id='out' hidden><label for='pr'>Votre demande, prête pour l’IA</label><textarea id='pr' readonly></textarea><div class='acts'><button class='btn' id='cp' type='button'>Copier</button><button class='btn ghost' id='sv' type='button'>Enregistrer dans Mes projets</button></div><button class='btn' id='ai' type='button'>Générer avec l’IA</button><p class='msg' id='am'></p><textarea id='ar' readonly hidden></textarea></div>";
+ "<div class='out' id='out' hidden><label for='pr'>Votre demande, prête pour l’IA</label><textarea id='pr' readonly></textarea><div class='acts'><button class='btn' id='cp' type='button'>Copier</button><button class='btn ghost' id='sv' type='button'>Enregistrer dans Mes projets</button></div><button class='btn' id='ai' type='button'>Générer avec l’IA</button><p class='msg' id='am'></p><textarea id='ar' readonly hidden></textarea><div id='av' class='res' hidden></div><button class='btn ghost' id='cr' type='button' hidden style='margin-top:10px'>Copier le résultat</button></div>";
  $("mk").onclick=function(){
   var vals=m.f.map(function(f,i){return $("f"+i).value.trim()});
   if(!vals[0]){$("ms").textContent="Remplissez au moins le premier champ : « "+m.f[0][0]+" ».";return}
@@ -244,7 +253,27 @@ function showModule(id){
   if(e.target.id==="cp"){$("ms").textContent=copy($("pr").value,$("pr"))?"Copié.":"Copie impossible : sélectionnez le texte à la main."}
   if(e.target.id==="sv"){var l=load();l.unshift({id:Date.now(),m:m.t,n:$("f0").value.trim(),p:$("pr").value,d:new Date().toLocaleDateString("fr-FR")});$("ms").textContent=store(l)?"Enregistré dans Mes projets.":"Enregistrement impossible sur ce navigateur."}
  if(e.target.id==="ai"){askAI(m,$("pr").value)}
+ if(e.target.id==="cr"){var raw=$("ar").value,tx=document.createElement("textarea");tx.value=raw;tx.style.cssText="position:absolute;left:-9999px";document.body.appendChild(tx);var okc=copy(raw,tx);document.body.removeChild(tx);$("am").textContent=okc?"Résultat copié.":"Copie impossible : sélectionnez le texte à la main."}
  };
+}
+function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
+function inl(s){s=esc(s);s=s.replace(/`([^`]+)`/g,"<code>$1</code>");s=s.replace(/\*\*([^*]+)\*\*/g,"<b>$1</b>");s=s.replace(/(^|[^*])\*([^*\s][^*]*)\*/g,"$1<i>$2</i>");return s}
+function md(t){
+ var lines=String(t).replace(/\r/g,"").split("\n"),out=[],list=null,code=null;
+ function close(){if(list){out.push("</"+list+">");list=null}}
+ lines.forEach(function(L){
+  if(code!==null){if(/^\s*```/.test(L)){out.push("<pre><code>"+esc(code.join("\n"))+"</code></pre>");code=null}else code.push(L);return}
+  if(/^\s*```/.test(L)){close();code=[];return}
+  var m;
+  if((m=L.match(/^(#{1,6})\s+(.*)$/))){close();var n=Math.min(m[1].length+1,4);out.push("<h"+n+">"+inl(m[2])+"</h"+n+">");return}
+  if(/^\s*([-*_])\1\1+\s*$/.test(L)){close();out.push("<hr>");return}
+  if((m=L.match(/^\s*[-*•]\s+(.*)$/))){if(list!=="ul"){close();out.push("<ul>");list="ul"}out.push("<li>"+inl(m[1])+"</li>");return}
+  if((m=L.match(/^\s*\d+[.)]\s+(.*)$/))){if(list!=="ol"){close();out.push("<ol>");list="ol"}out.push("<li>"+inl(m[1])+"</li>");return}
+  if(!L.trim()){close();return}
+  close();out.push("<p>"+inl(L)+"</p>");
+ });
+ close();if(code!==null)out.push("<pre><code>"+esc(code.join("\n"))+"</code></pre>");
+ return out.join("")
 }
 function askAI(m,prompt){
  var am=$("am"),ar=$("ar"),b=$("ai");
@@ -255,7 +284,7 @@ function askAI(m,prompt){
   am.textContent="L’IA travaille…";
   return fetch(API_URL,{method:"POST",headers:{"Content-Type":"application/json","Authorization":"Bearer "+tk},body:JSON.stringify({prompt:prompt})})
   .then(function(r){return r.json().then(function(d){return {ok:r.ok,d:d}})})
-  .then(function(x){if(!x.ok||!x.d.text)throw new Error(x.d.error||"Réponse vide");ar.hidden=false;ar.value=x.d.text;am.textContent="Résultat prêt. Vous pouvez le copier."})
+  .then(function(x){if(!x.ok||!x.d.text)throw new Error(x.d.error||"Réponse vide");ar.value=x.d.text;$("av").innerHTML=md(x.d.text);$("av").hidden=false;$("cr").hidden=false;am.textContent="Résultat prêt. Vous pouvez le copier."})
   .catch(function(e){am.textContent="Échec : "+e.message+(e.message==="Failed to fetch"?". Vérifiez la connexion puis réessayez.":".")})
  })
  .catch(function(){am.textContent="Échec : vérification du compte impossible."})
